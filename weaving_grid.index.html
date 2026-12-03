@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>דף חיבורי אריגה</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FFFFFF; --text:#1F1F1F; --muted:#5F6672; --line:#CBD0D8; --accent:#2F4B7C; --accent-text:#FFFFFF; --surface:#F1F3F6;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#16181D; --text:#ECEEF2; --muted:#A3AAB6; --line:#3A404A; --accent:#8FB0E8; --accent-text:#0F1218; --surface:#232730; }
+}
+:root[data-theme="dark"]{ --bg:#16181D; --text:#ECEEF2; --muted:#A3AAB6; --line:#3A404A; --accent:#8FB0E8; --accent-text:#0F1218; --surface:#232730; }
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Heebo",Arial,sans-serif;line-height:1.5}
+main{max-width:560px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:1.7rem;margin:0 0 4px}
+.hint{color:var(--muted);margin:0 0 18px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;padding:8px 16px;min-height:44px}
+button:focus-visible,.cell:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:700}
+.paper{background:#fff;color:#444;border-radius:10px;padding:16px;border:1px solid var(--line)}
+#board{display:grid;direction:ltr;user-select:none;-webkit-user-select:none;touch-action:none;width:100%;max-width:480px;margin:0 auto}
+.cell{aspect-ratio:1;border:1px solid #6B7280;margin:0 -1px -1px 0;background:#fff;cursor:pointer}
+.cell.on{background:#000}
+.lab{display:flex;align-items:center;justify-content:center;font-size:.8rem;color:#6B7280;aspect-ratio:auto}
+.lab.row{justify-content:flex-end;padding-right:8px}
+.lab.col{padding-top:6px}
+.actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.tabs{flex-wrap:wrap}
+#custom{display:flex;align-items:center;gap:12px;margin:-4px 0 16px}
+#custom[hidden]{display:none}
+#rowsInput{font:inherit;width:5.5rem;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+#rowsInput:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#msg{min-height:1.5em;color:var(--muted);margin:10px 0 0;font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>דף חיבורי אריגה</h1>
+  <p class="hint">לחצו על משבצת כדי להשחיר אותה, ולחצו שוב כדי לנקות. אפשר גם לגרור על כמה משבצות.</p>
+  <div class="tabs" role="group" aria-label="גודל הדף">
+    <button class="tab" data-c="8" data-r="2" aria-pressed="false"><bdi dir="ltr">8×2</bdi></button>
+    <button class="tab" data-c="8" data-r="4" aria-pressed="true"><bdi dir="ltr">8×4</bdi></button>
+    <button class="tab" data-c="8" data-r="8" aria-pressed="false"><bdi dir="ltr">8×8</bdi></button>
+    <button class="tab" data-c="8" data-r="custom" aria-pressed="false">מספר שורות אחר</button>
+  </div>
+  <div id="custom" hidden>
+    <label for="rowsInput">מספר שורות (1 עד 24)</label>
+    <input id="rowsInput" type="number" min="1" max="24" step="1" value="12" inputmode="numeric">
+  </div>
+  <div class="paper"><div id="board" role="grid" aria-label="דף משבצות"></div></div>
+  <div class="actions">
+    <button id="clear">ניקוי הדף</button>
+    <button id="copy">העתקה כתמונה</button>
+  </div>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+(function(){
+  var COLS=8, rows=4, state={};
+  var board=document.getElementById('board'), msg=document.getElementById('msg');
+  var customBox=document.getElementById('custom'), rowsInput=document.getElementById('rowsInput');
+  function readRows(){ var n=parseInt(rowsInput.value,10); if(!(n>=1)) n=1; if(n>24) n=24; return n; }
+  function key(){return COLS+'x'+rows}
+  function data(){ if(!state[key()]) state[key()]=new Array(COLS*rows).fill(0); return state[key()]; }
+  function say(t){ msg.textContent=t; }
+  function render(){
+    var d=data(); board.innerHTML='';
+    board.style.gridTemplateColumns='1.8rem repeat('+COLS+',1fr)';
+    board.style.maxWidth=rows>12?'360px':'480px';
+    for(var r=rows;r>=1;r--){
+      var l=document.createElement('div'); l.className='lab row'; l.textContent=r; board.appendChild(l);
+      for(var c=1;c<=COLS;c++){
+        var i=(r-1)*COLS+(c-1);
+        var b=document.createElement('div');
+        b.className='cell'+(d[i]?' on':''); b.dataset.i=i; b.setAttribute('role','gridcell');
+        b.setAttribute('aria-label','עמודה '+c+' שורה '+r); b.setAttribute('aria-selected',d[i]?'true':'false'); b.tabIndex=0;
+        board.appendChild(b);
+      }
+    }
+    board.appendChild(document.createElement('div'));
+    for(var c2=1;c2<=COLS;c2++){ var t=document.createElement('div'); t.className='lab col'; t.textContent=c2; board.appendChild(t); }
+  }
+  function set(el,v){
+    var d=data(), i=+el.dataset.i; if(d[i]===v) return;
+    d[i]=v; el.classList.toggle('on',!!v); el.setAttribute('aria-selected',v?'true':'false');
+  }
+  var painting=false, paintVal=1;
+  board.addEventListener('pointerdown',function(e){
+    var el=e.target.closest('.cell'); if(!el) return;
+    e.preventDefault(); painting=true; paintVal=data()[+el.dataset.i]?0:1; set(el,paintVal);
+  });
+  board.addEventListener('pointermove',function(e){
+    if(!painting) return;
+    var el=document.elementFromPoint(e.clientX,e.clientY);
+    if(el&&el.classList.contains('cell')) set(el,paintVal);
+  });
+  window.addEventListener('pointerup',function(){painting=false});
+  window.addEventListener('pointercancel',function(){painting=false});
+  board.addEventListener('keydown',function(e){
+    if((e.key===' '||e.key==='Enter')&&e.target.classList.contains('cell')){ e.preventDefault(); set(e.target,data()[+e.target.dataset.i]?0:1); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){
+    b.addEventListener('click',function(){
+      var custom=b.dataset.r==='custom';
+      COLS=+b.dataset.c; rows=custom?readRows():+b.dataset.r;
+      customBox.hidden=!custom;
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+      say(''); render();
+    });
+  });
+  rowsInput.addEventListener('input',function(){
+    var n=parseInt(rowsInput.value,10);
+    if(!(n>=1&&n<=24)){ say('אפשר לבחור בין 1 ל-24 שורות.'); return; }
+    rows=n; say(''); render();
+  });
+  document.getElementById('clear').addEventListener('click',function(){ state[key()]=new Array(COLS*rows).fill(0); say('הדף נוקה.'); render(); });
+  document.getElementById('copy').addEventListener('click',function(){
+    var d=data(), s=60, pad=50, sc=2, W=(COLS*s+pad+10)*sc, H=(rows*s+pad)*sc;
+    var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.scale(sc,sc);
+    g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.font='16px Arial,sans-serif'; g.fillStyle='#6B7280'; g.textAlign='center'; g.textBaseline='middle';
+    for(var r=1;r<=rows;r++){ g.fillText(String(r),pad/2,(rows-r)*s+s/2+5);
+      for(var c=1;c<=COLS;c++){ var x=pad+(c-1)*s, y=(rows-r)*s+5;
+        g.fillStyle=d[(r-1)*COLS+c-1]?'#000':'#fff'; g.fillRect(x,y,s,s);
+        g.strokeStyle='#6B7280'; g.lineWidth=1.5; g.strokeRect(x,y,s,s); g.fillStyle='#6B7280'; } }
+    for(var c3=1;c3<=COLS;c3++) g.fillText(String(c3),pad+(c3-1)*s+s/2,rows*s+28);
+    cv.toBlob(function(blob){
+      try{
+        navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).then(function(){say('התמונה הועתקה. אפשר להדביק אותה בשקופית (Ctrl+V).')},function(){say('ההעתקה נחסמה בדפדפן. צלמו מסך של הדף והדביקו בשקופית.')});
+      }catch(err){ say('ההעתקה נחסמה בדפדפן. צלמו מסך של הדף והדביקו בשקופית.'); }
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>
